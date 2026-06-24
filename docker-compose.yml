@@ -1,0 +1,119 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/admita
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      BACKEND_CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      EMBEDDING_SERVICE_URL: http://embedding:8010
+      MCP_COLLEGE_URL: http://mcp_college:8001
+      MCP_SCHOLARSHIP_URL: http://mcp_scholarship:8002
+      MCP_ADMISSION_URL: http://mcp_admission:8003
+      MCP_EMAIL_URL: http://mcp_email:8004
+      MCP_NOTIFICATION_URL: http://mcp_notification:8005
+    depends_on:
+      - db
+      - redis
+      - qdrant
+      - embedding
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    depends_on:
+      - backend
+
+  embedding:
+    build:
+      context: ./backend/embedding_service
+      dockerfile: Dockerfile
+    ports:
+      - "8010:8010"
+    restart: unless-stopped
+
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: admita
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7
+    restart: always
+    ports:
+      - "6379:6379"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: always
+    ports:
+      - "6333:6333"
+
+  mcp_college:
+    build:
+      context: ./backend/mcp_services/college
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/admita
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  mcp_scholarship:
+    build:
+      context: ./backend/mcp_services/scholarship
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/admita
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  mcp_admission:
+    build:
+      context: ./backend/mcp_services/admission
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/admita
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  mcp_email:
+    build:
+      context: ./backend/mcp_services/email
+      dockerfile: Dockerfile
+    ports:
+      - "8004:8004"
+    restart: unless-stopped
+
+  mcp_notification:
+    build:
+      context: ./backend/mcp_services/notification
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8005"
+    restart: unless-stopped
